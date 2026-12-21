@@ -1,0 +1,2027 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <title>Kart Rush — Go-Kart Time Trial</title>
+  <style>
+    :root {
+      --bg: #0b1220;
+      --surface: #142038;
+      --surface-2: #1d2d4e;
+      --border: #2c416b;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --red: #f43f5e;
+      --gold: #fbbf24;
+      --green: #22c55e;
+      --purple: #a855f7;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      height: 100dvh;
+      overflow: hidden;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    .app {
+      display: flex;
+      flex-direction: column;
+      height: 100%;
+      height: 100dvh;
+      max-width: 960px;
+      margin: 0 auto;
+      padding: env(safe-area-inset-top, 6px) 10px env(safe-area-inset-bottom, 8px);
+      gap: 6px;
+    }
+
+    /* Topbar */
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding-top: 2px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-weight: 900;
+      font-size: 1.08rem;
+      letter-spacing: -0.02em;
+    }
+
+    .brand-badge {
+      width: 30px;
+      height: 30px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, #f43f5e, #fb923c, #fbbf24);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.05rem;
+      box-shadow: 0 2px 10px rgba(244, 63, 94, 0.45);
+    }
+
+    .top-actions {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
+
+    .icon-btn {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 10px;
+      height: 34px;
+      min-width: 34px;
+      padding: 0 10px;
+      font-size: 0.82rem;
+      font-weight: 800;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .icon-btn:active { transform: scale(0.95); }
+    .icon-btn.active {
+      background: linear-gradient(135deg, #0284c7, #6366f1);
+      border-color: #7dd3fc;
+      color: #fff;
+    }
+
+    /* HUD */
+    .hud {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 6px 10px;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .track-nav {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .nav-arrow {
+      width: 28px;
+      height: 28px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+      font-size: 1rem;
+      font-weight: 800;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+
+    .nav-arrow:disabled { opacity: 0.35; cursor: default; }
+    .nav-arrow:active:not(:disabled) { transform: scale(0.92); }
+
+    .track-label {
+      font-weight: 900;
+      font-size: 0.9rem;
+      cursor: pointer;
+      padding: 2px 6px;
+      border-radius: 7px;
+      white-space: nowrap;
+    }
+    .track-label:hover { background: var(--surface-2); }
+
+    .hud-stats {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-size: 0.82rem;
+      font-weight: 800;
+    }
+
+    .stat {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      line-height: 1.1;
+    }
+
+    .stat-k {
+      font-size: 0.62rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--muted);
+    }
+
+    .stat-v {
+      font-size: 0.92rem;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .stat-v.gold { color: var(--gold); }
+    .stat-v.sky { color: var(--accent); }
+
+    /* Stage */
+    .stage-wrap {
+      flex: 1;
+      min-height: 0;
+      position: relative;
+      border-radius: 16px;
+      overflow: hidden;
+      border: 2px solid var(--border);
+      background: #163020;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45);
+    }
+
+    #gameCanvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+      touch-action: none;
+    }
+
+    /* Floating status pills on stage */
+    .status-banner {
+      position: absolute;
+      top: 10px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      pointer-events: none;
+      z-index: 4;
+    }
+
+    .alert-pill {
+      padding: 5px 12px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 900;
+      letter-spacing: 0.03em;
+      box-shadow: 0 4px 14px rgba(0,0,0,0.4);
+      opacity: 0;
+      transform: translateY(-4px);
+      transition: opacity 0.16s, transform 0.16s;
+    }
+    .alert-pill.show { opacity: 1; transform: translateY(0); }
+    .alert-pill.oil { background: rgba(88, 28, 135, 0.94); color: #f5d0fe; border: 1px solid #c084fc; }
+    .alert-pill.debris { background: rgba(154, 52, 18, 0.94); color: #fed7aa; border: 1px solid #fb923c; }
+    .alert-pill.offtrack { background: rgba(22, 101, 52, 0.94); color: #bbf7d0; border: 1px solid #4ade80; }
+    .alert-pill.lap { background: rgba(15, 23, 42, 0.92); color: #fef08a; border: 1px solid #facc15; }
+
+    /* Tilt indicator bar (visible when tilt enabled) */
+    .tilt-meter {
+      position: absolute;
+      bottom: 10px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 150px;
+      height: 18px;
+      border-radius: 999px;
+      background: rgba(15, 23, 42, 0.75);
+      border: 1px solid rgba(148, 163, 184, 0.35);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      pointer-events: none;
+      z-index: 4;
+    }
+    .tilt-meter.show { display: flex; }
+    .tilt-center {
+      width: 2px;
+      height: 10px;
+      background: rgba(255,255,255,0.4);
+    }
+    .tilt-dot {
+      position: absolute;
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      background: #38bdf8;
+      box-shadow: 0 0 8px #38bdf8;
+      left: 50%;
+      transform: translateX(-50%);
+    }
+
+    /* Countdown */
+    .countdown {
+      position: absolute;
+      inset: 0;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      font-size: 4.5rem;
+      font-weight: 900;
+      color: #fff;
+      text-shadow: 0 6px 24px rgba(0, 0, 0, 0.65);
+      pointer-events: none;
+      z-index: 6;
+    }
+    .countdown.show { display: flex; }
+
+    /* Start overlay */
+    .start-overlay {
+      position: absolute;
+      inset: 0;
+      background: rgba(11, 18, 32, 0.72);
+      backdrop-filter: blur(4px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 8;
+    }
+    .start-overlay.show { display: flex; }
+
+    .start-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 18px 20px;
+      max-width: 380px;
+      width: 100%;
+      text-align: center;
+      box-shadow: 0 18px 40px rgba(0,0,0,0.55);
+    }
+
+    .start-card h2 {
+      margin: 0 0 6px;
+      font-size: 1.32rem;
+    }
+
+    .start-card p {
+      margin: 0 0 12px;
+      font-size: 0.86rem;
+      color: #cbd5e1;
+      line-height: 1.45;
+    }
+
+    .legend-row {
+      display: flex;
+      justify-content: center;
+      gap: 10px;
+      margin-bottom: 14px;
+      flex-wrap: wrap;
+    }
+
+    .legend-chip {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 5px 9px;
+      font-size: 0.75rem;
+      font-weight: 800;
+      color: #e2e8f0;
+    }
+
+    .btn-row {
+      display: flex;
+      gap: 8px;
+      justify-content: center;
+    }
+
+    .btn {
+      flex: 1;
+      border: none;
+      border-radius: 12px;
+      padding: 12px 14px;
+      font-size: 0.92rem;
+      font-weight: 900;
+      cursor: pointer;
+      color: #fff;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+    }
+    .btn:active { transform: scale(0.97); }
+    .btn.primary {
+      background: linear-gradient(135deg, #f43f5e, #fb923c);
+      border-color: #fda4af;
+      box-shadow: 0 4px 16px rgba(244, 63, 94, 0.4);
+    }
+    .btn.sky {
+      background: linear-gradient(135deg, #0284c7, #6366f1);
+      border-color: #7dd3fc;
+    }
+
+    /* Steering Arrow Controls */
+    .steer-controls {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      flex-shrink: 0;
+    }
+
+    .steer-btn {
+      height: 68px;
+      border-radius: 16px;
+      border: 2px solid var(--border);
+      background: linear-gradient(180deg, #1e293b, #142038);
+      color: #fff;
+      font-size: 1.05rem;
+      font-weight: 900;
+      letter-spacing: 0.04em;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      cursor: pointer;
+      touch-action: none;
+      box-shadow: 0 4px 0 #090f1c;
+      transition: transform 0.06s, background 0.06s;
+    }
+
+    .steer-btn .arrow-ico {
+      font-size: 1.55rem;
+      line-height: 1;
+    }
+
+    .steer-btn.pressed {
+      transform: translateY(3px);
+      box-shadow: 0 1px 0 #090f1c;
+      background: linear-gradient(180deg, #0284c7, #1d4ed8);
+      border-color: #7dd3fc;
+    }
+
+    /* Modal (Track Picker & Finish) */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(8, 13, 26, 0.78);
+      backdrop-filter: blur(5px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 30;
+    }
+    .modal-backdrop.show { display: flex; }
+
+    .modal {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 18px;
+      max-width: 440px;
+      width: 100%;
+      max-height: 84dvh;
+      overflow-y: auto;
+      box-shadow: 0 20px 44px rgba(0, 0, 0, 0.6);
+    }
+
+    .modal-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 12px;
+    }
+
+    .modal-head h3 {
+      margin: 0;
+      font-size: 1.15rem;
+    }
+
+    .track-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .track-tile {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 13px;
+      padding: 10px;
+      text-align: left;
+      color: var(--text);
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .track-tile:active { transform: scale(0.97); }
+    .track-tile.current {
+      border-color: #38bdf8;
+      box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.3);
+    }
+    .track-tile .t-num {
+      font-size: 0.7rem;
+      color: var(--muted);
+      font-weight: 800;
+      text-transform: uppercase;
+    }
+    .track-tile .t-name {
+      font-size: 0.9rem;
+      font-weight: 900;
+    }
+    .track-tile .t-best {
+      font-size: 0.76rem;
+      color: var(--gold);
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .finish-stats {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin: 12px 0 16px;
+    }
+
+    .finish-box {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px;
+      text-align: center;
+    }
+    .finish-box .fk { font-size: 0.68rem; color: var(--muted); font-weight: 800; text-transform: uppercase; }
+    .finish-box .fv { font-size: 1.15rem; font-weight: 900; margin-top: 2px; font-variant-numeric: tabular-nums; }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-badge">🏎️</div>
+        <span>Kart Rush</span>
+      </div>
+      <div class="top-actions">
+        <button id="btnTilt" class="icon-btn" aria-label="Toggle iPad Tilt Steering">📱 Tilt: OFF</button>
+        <button id="btnTracks" class="icon-btn" aria-label="Choose Track">🗺️ Tracks</button>
+        <button id="btnRestart" class="icon-btn" aria-label="Restart Run">🔄</button>
+        <button id="btnSound" class="icon-btn active" aria-label="Toggle Sound">🔊</button>
+      </div>
+    </header>
+
+    <section class="hud">
+      <div class="track-nav">
+        <button id="btnPrevTrack" class="nav-arrow" aria-label="Previous Track">‹</button>
+        <div id="trackLabel" class="track-label" title="Pick Track">1. Sunny Oval</div>
+        <button id="btnNextTrack" class="nav-arrow" aria-label="Next Track">›</button>
+      </div>
+      <div class="hud-stats">
+        <div class="stat">
+          <span class="stat-k">Lap</span>
+          <span id="hudLap" class="stat-v">1 / 3</span>
+        </div>
+        <div class="stat">
+          <span class="stat-k">Time</span>
+          <span id="hudTime" class="stat-v sky">0:00.00</span>
+        </div>
+        <div class="stat">
+          <span class="stat-k">Best Lap</span>
+          <span id="hudBest" class="stat-v gold">--:--.--</span>
+        </div>
+      </div>
+    </section>
+
+    <main class="stage-wrap">
+      <canvas id="gameCanvas"></canvas>
+
+      <div class="status-banner">
+        <div id="alertPill" class="alert-pill"></div>
+        <div id="lapPill" class="alert-pill lap"></div>
+      </div>
+
+      <div id="tiltMeter" class="tilt-meter" aria-hidden="true">
+        <div class="tilt-center"></div>
+        <div id="tiltDot" class="tilt-dot"></div>
+      </div>
+
+      <div id="countdownEl" class="countdown"></div>
+
+      <div id="startOverlay" class="start-overlay show">
+        <div class="start-card">
+          <h2 id="startTitle">1. Sunny Oval</h2>
+          <p id="startDesc">
+            Your kart drives at constant speed — steer smoothly to set the fastest lap! Turning too tight slides you off the track.
+          </p>
+          <div class="legend-row">
+            <span class="legend-chip">🛢️ Oil = Slippery Grip</span>
+            <span class="legend-chip">🪨 Debris = Slows Kart</span>
+            <span class="legend-chip">◀ ▶ or 📱 Tilt</span>
+          </div>
+          <div class="btn-row">
+            <button id="btnEnableTiltStart" class="btn sky">📱 Use iPad Tilt</button>
+            <button id="btnGo" class="btn primary">Race! 🏁</button>
+          </div>
+        </div>
+      </div>
+    </main>
+
+    <footer class="steer-controls">
+      <button id="btnLeft" class="steer-btn" aria-label="Steer Left">
+        <span class="arrow-ico">◀</span>
+        <span>LEFT</span>
+      </button>
+      <button id="btnRight" class="steer-btn" aria-label="Steer Right">
+        <span>RIGHT</span>
+        <span class="arrow-ico">▶</span>
+      </button>
+    </footer>
+  </div>
+
+  <!-- Track Picker Modal -->
+  <div id="tracksModal" class="modal-backdrop">
+    <div class="modal">
+      <div class="modal-head">
+        <h3>🗺️ Choose a Track</h3>
+        <button id="btnCloseTracks" class="icon-btn">✕</button>
+      </div>
+      <div id="trackGrid" class="track-grid"></div>
+    </div>
+  </div>
+
+  <!-- 3-Lap Finish Modal -->
+  <div id="finishModal" class="modal-backdrop">
+    <div class="modal" style="text-align:center;">
+      <div style="font-size:2.6rem;margin-bottom:4px;" id="finishTrophy">🏆</div>
+      <h3 style="margin:0 0 4px;font-size:1.3rem;" id="finishTitle">3 Laps Complete!</h3>
+      <p style="margin:0;font-size:0.86rem;color:#cbd5e1;" id="finishSub">Awesome driving!</p>
+      <div class="finish-stats">
+        <div class="finish-box">
+          <div class="fk">Session Best Lap</div>
+          <div class="fv" style="color:var(--gold)" id="finSessionBest">0:00.00</div>
+        </div>
+        <div class="finish-box">
+          <div class="fk">All-Time Best</div>
+          <div class="fv" style="color:var(--accent)" id="finAllBest">0:00.00</div>
+        </div>
+        <div class="finish-box">
+          <div class="fk">3-Lap Total</div>
+          <div class="fv" id="finTotal">0:00.00</div>
+        </div>
+        <div class="finish-box">
+          <div class="fk">Gold Target</div>
+          <div class="fv" style="color:#4ade80" id="finGold">0:00.00</div>
+        </div>
+      </div>
+      <div class="btn-row">
+        <button id="btnFinishRetry" class="btn">🔄 Retry</button>
+        <button id="btnFinishNext" class="btn primary">Next Track ›</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      // ============================================================
+      // Persistent Best Times (no login, localStorage)
+      // ============================================================
+      const STORAGE_KEY = "gokart_tt_v1";
+      let save = { bestLaps: {}, sound: true, lastTrack: 0 };
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) save = { ...save, ...JSON.parse(raw) };
+      } catch (_) {}
+      function persist() {
+        try { localStorage.setItem(STORAGE_KEY, JSON.stringify(save)); } catch (_) {}
+      }
+
+      // ============================================================
+      // Web Audio SFX (beeps, drift screech, debris crunch, lap chime)
+      // ============================================================
+      let audioCtx = null;
+      function ensureAudio() {
+        if (!save.sound) return null;
+        if (!audioCtx) {
+          const Ctx = window.AudioContext || window.webkitAudioContext;
+          if (Ctx) audioCtx = new Ctx();
+        }
+        if (audioCtx && audioCtx.state === "suspended") audioCtx.resume();
+        return audioCtx;
+      }
+
+      function playTone(freq, dur, type = "sine", vol = 0.1, delay = 0, freqEnd = null) {
+        const ctx = ensureAudio();
+        if (!ctx) return;
+        const t0 = ctx.currentTime + delay;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, t0);
+        if (freqEnd) osc.frequency.exponentialRampToValueAtTime(freqEnd, t0 + dur);
+        gain.gain.setValueAtTime(0.0001, t0);
+        gain.gain.linearRampToValueAtTime(vol, t0 + 0.015);
+        gain.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+        osc.connect(gain).connect(ctx.destination);
+        osc.start(t0);
+        osc.stop(t0 + dur + 0.02);
+      }
+
+      function sfxCountdown(go = false) {
+        playTone(go ? 784 : 440, go ? 0.28 : 0.14, "triangle", 0.12);
+      }
+      function sfxOil() {
+        playTone(320, 0.26, "sine", 0.11, 0, 140);
+        playTone(210, 0.22, "triangle", 0.08, 0.06, 110);
+      }
+      function sfxDebris() {
+        playTone(150, 0.14, "sawtooth", 0.1, 0, 70);
+        playTone(110, 0.12, "square", 0.06, 0.04, 60);
+      }
+      function sfxLap(isBest = false) {
+        if (isBest) {
+          [523, 659, 784, 1046].forEach((f, i) => playTone(f, 0.16, "triangle", 0.11, i * 0.07));
+        } else {
+          playTone(587, 0.12, "triangle", 0.1, 0);
+          playTone(880, 0.18, "triangle", 0.1, 0.09);
+        }
+      }
+
+      // ============================================================
+      // 8 Handcrafted Tracks (Catmull-Rom closed splines)
+      // Obstacles placed by normalized track t in [0, 1) and lane in [-0.62, 0.62]
+      // ============================================================
+      const TRACKS = [
+        {
+          id: "sunny_oval",
+          name: "Sunny Oval",
+          desc: "Wide sweeping corners — learn the racing line and watch out for the oil slick before Turn 3!",
+          grass: "#2f7d44",
+          grassAlt: "#286d3b",
+          asphalt: "#334155",
+          curbA: "#ef4444",
+          curbB: "#f8fafc",
+          width: 132,
+          goldLap: 11.2,
+          points: [
+            [420, 260], [820, 220], [1220, 260],
+            [1380, 520], [1220, 800], [820, 840],
+            [420, 800], [260, 520]
+          ],
+          obstacles: [
+            { type: "debris", t: 0.24, lane: 0.25, radius: 22 },
+            { type: "oil",    t: 0.56, lane: -0.15, radius: 28 },
+            { type: "debris", t: 0.80, lane: -0.30, radius: 22 },
+          ]
+        },
+        {
+          id: "meadow_loop",
+          name: "Meadow S-Curves",
+          desc: "Flowing S-bends through the park. Don't cut the turn too tight after an oil slick!",
+          grass: "#2d8659",
+          grassAlt: "#25734b",
+          asphalt: "#364152",
+          curbA: "#f97316",
+          curbB: "#fff7ed",
+          width: 124,
+          goldLap: 13.5,
+          points: [
+            [340, 260], [760, 220], [1160, 240],
+            [1360, 460], [1120, 620], [880, 540],
+            [680, 740], [1080, 860], [540, 920],
+            [240, 700], [240, 440]
+          ],
+          obstacles: [
+            { type: "oil",    t: 0.22, lane: 0.10, radius: 28 },
+            { type: "debris", t: 0.42, lane: -0.25, radius: 22 },
+            { type: "oil",    t: 0.66, lane: 0.22, radius: 28 },
+            { type: "debris", t: 0.86, lane: 0.05, radius: 22 },
+          ]
+        },
+        {
+          id: "sunset_speedway",
+          name: "Sunset Speedway",
+          desc: "High-speed back straight into twin sunset hairpins.",
+          grass: "#9a5b2c",
+          grassAlt: "#874e24",
+          asphalt: "#374151",
+          curbA: "#fbbf24",
+          curbB: "#1e293b",
+          width: 120,
+          goldLap: 14.2,
+          points: [
+            [320, 240], [920, 210], [1360, 270],
+            [1400, 520], [1100, 640], [1340, 840],
+            [940, 940], [540, 860], [260, 780],
+            [360, 540], [220, 380]
+          ],
+          obstacles: [
+            { type: "debris", t: 0.16, lane: -0.22, radius: 22 },
+            { type: "oil",    t: 0.30, lane: 0.05, radius: 29 },
+            { type: "debris", t: 0.52, lane: 0.28, radius: 22 },
+            { type: "oil",    t: 0.72, lane: -0.18, radius: 28 },
+            { type: "debris", t: 0.88, lane: 0.18, radius: 22 },
+          ]
+        },
+        {
+          id: "canyon_switchback",
+          name: "Canyon Switchback",
+          desc: "Red-rock desert twists with gravel debris and tricky oil zones.",
+          grass: "#b45309",
+          grassAlt: "#9a4508",
+          asphalt: "#3f3f46",
+          curbA: "#ef4444",
+          curbB: "#fef08a",
+          width: 116,
+          goldLap: 15.0,
+          points: [
+            [300, 260], [740, 200], [1220, 240],
+            [1380, 440], [1020, 540], [720, 460],
+            [520, 620], [1180, 720], [1320, 920],
+            [740, 940], [260, 860], [220, 520]
+          ],
+          obstacles: [
+            { type: "oil",    t: 0.18, lane: 0.18, radius: 28 },
+            { type: "debris", t: 0.34, lane: -0.12, radius: 23 },
+            { type: "oil",    t: 0.50, lane: -0.22, radius: 29 },
+            { type: "debris", t: 0.65, lane: 0.25, radius: 22 },
+            { type: "oil",    t: 0.79, lane: 0.08, radius: 28 },
+            { type: "debris", t: 0.91, lane: -0.24, radius: 22 },
+          ]
+        },
+        {
+          id: "harbor_chicane",
+          name: "Harbor Chicane",
+          desc: "Oceanfront chicanes! Keep your kart clean through the oil patches.",
+          grass: "#0e7490",
+          grassAlt: "#0c637a",
+          asphalt: "#334155",
+          curbA: "#38bdf8",
+          curbB: "#f8fafc",
+          width: 116,
+          goldLap: 14.8,
+          points: [
+            [340, 240], [820, 220], [1260, 260],
+            [1400, 460], [1240, 640], [980, 560],
+            [860, 780], [1180, 920], [660, 940],
+            [340, 820], [460, 600], [240, 460]
+          ],
+          obstacles: [
+            { type: "debris", t: 0.14, lane: 0.26, radius: 22 },
+            { type: "oil",    t: 0.27, lane: -0.14, radius: 29 },
+            { type: "oil",    t: 0.45, lane: 0.15, radius: 28 },
+            { type: "debris", t: 0.58, lane: -0.26, radius: 22 },
+            { type: "oil",    t: 0.74, lane: 0.05, radius: 28 },
+            { type: "debris", t: 0.87, lane: 0.22, radius: 22 },
+          ]
+        },
+        {
+          id: "alpine_hairpins",
+          name: "Alpine Hairpins",
+          desc: "Crisp mountain passes with sharp hairpins — smooth steering beats sliding!",
+          grass: "#3b6e5c",
+          grassAlt: "#315d4e",
+          asphalt: "#2d3748",
+          curbA: "#e11d48",
+          curbB: "#ffffff",
+          width: 112,
+          goldLap: 15.8,
+          points: [
+            [320, 230], [780, 200], [1320, 250],
+            [1400, 450], [940, 480], [1340, 700],
+            [1220, 930], [720, 880], [540, 680],
+            [360, 900], [200, 720], [240, 440]
+          ],
+          obstacles: [
+            { type: "oil",    t: 0.16, lane: -0.18, radius: 28 },
+            { type: "debris", t: 0.29, lane: 0.22, radius: 22 },
+            { type: "oil",    t: 0.43, lane: 0.10, radius: 29 },
+            { type: "debris", t: 0.57, lane: -0.20, radius: 22 },
+            { type: "oil",    t: 0.71, lane: -0.12, radius: 28 },
+            { type: "debris", t: 0.82, lane: 0.24, radius: 22 },
+            { type: "oil",    t: 0.91, lane: 0.06, radius: 26 },
+          ]
+        },
+        {
+          id: "neon_night_gp",
+          name: "Neon Night GP",
+          desc: "Under the floodlights — tight corners and slick oil zones test your control!",
+          grass: "#1e1b4b",
+          grassAlt: "#17143b",
+          asphalt: "#27272a",
+          curbA: "#ec4899",
+          curbB: "#22d3ee",
+          width: 110,
+          goldLap: 16.0,
+          points: [
+            [300, 240], [820, 200], [1340, 260],
+            [1380, 500], [1080, 560], [1020, 740],
+            [1320, 880], [840, 950], [480, 820],
+            [620, 600], [280, 680], [220, 440]
+          ],
+          obstacles: [
+            { type: "oil",    t: 0.14, lane: 0.16, radius: 28 },
+            { type: "debris", t: 0.25, lane: -0.24, radius: 22 },
+            { type: "oil",    t: 0.38, lane: -0.10, radius: 29 },
+            { type: "debris", t: 0.50, lane: 0.24, radius: 22 },
+            { type: "oil",    t: 0.63, lane: 0.12, radius: 28 },
+            { type: "debris", t: 0.76, lane: -0.18, radius: 22 },
+            { type: "oil",    t: 0.88, lane: -0.05, radius: 28 },
+          ]
+        },
+        {
+          id: "rainbow_gp",
+          name: "Rainbow Grand Prix",
+          desc: "The ultimate championship circuit! Master every turn to claim Gold.",
+          grass: "#3b2c6b",
+          grassAlt: "#312459",
+          asphalt: "#312e81",
+          curbA: "#facc15",
+          curbB: "#f472b6",
+          width: 108,
+          goldLap: 17.2,
+          points: [
+            [320, 220], [760, 190], [1260, 230],
+            [1420, 420], [1120, 490], [1380, 680],
+            [1260, 920], [860, 940], [740, 720],
+            [520, 920], [220, 820], [340, 560],
+            [200, 390]
+          ],
+          obstacles: [
+            { type: "oil",    t: 0.12, lane: -0.15, radius: 28 },
+            { type: "debris", t: 0.22, lane: 0.22, radius: 22 },
+            { type: "oil",    t: 0.34, lane: 0.12, radius: 29 },
+            { type: "debris", t: 0.45, lane: -0.22, radius: 22 },
+            { type: "oil",    t: 0.56, lane: -0.10, radius: 29 },
+            { type: "debris", t: 0.67, lane: 0.24, radius: 22 },
+            { type: "oil",    t: 0.78, lane: 0.14, radius: 28 },
+            { type: "debris", t: 0.89, lane: -0.20, radius: 22 },
+          ]
+        }
+      ];
+
+      // ============================================================
+      // Spline Track Geometry Builder (Uniform Arc-Length Sampling)
+      // ============================================================
+      function catmullRom(p0, p1, p2, p3, t) {
+        const t2 = t * t, t3 = t2 * t;
+        return [
+          0.5 * ((2 * p1[0]) + (-p0[0] + p2[0]) * t + (2 * p0[0] - 5 * p1[0] + 4 * p2[0] - p3[0]) * t2 + (-p0[0] + 3 * p1[0] - 3 * p2[0] + p3[0]) * t3),
+          0.5 * ((2 * p1[1]) + (-p0[1] + p2[1]) * t + (2 * p0[1] - 5 * p1[1] + 4 * p2[1] - p3[1]) * t2 + (-p0[1] + 3 * p1[1] - 3 * p2[1] + p3[1]) * t3),
+        ];
+      }
+
+      function buildTrackGeometry(trackDef) {
+        const pts = trackDef.points;
+        const n = pts.length;
+        const dense = [];
+        const stepsPerSeg = 36;
+        for (let i = 0; i < n; i++) {
+          const p0 = pts[(i - 1 + n) % n];
+          const p1 = pts[i];
+          const p2 = pts[(i + 1) % n];
+          const p3 = pts[(i + 2) % n];
+          for (let s = 0; s < stepsPerSeg; s++) {
+            dense.push(catmullRom(p0, p1, p2, p3, s / stepsPerSeg));
+          }
+        }
+        // Compute cumulative arc length
+        const cum = [0];
+        let totalLen = 0;
+        for (let i = 1; i <= dense.length; i++) {
+          const a = dense[i - 1];
+          const b = dense[i % dense.length];
+          totalLen += Math.hypot(b[0] - a[0], b[1] - a[1]);
+          cum.push(totalLen);
+        }
+
+        // Resample to 260 uniform-length samples
+        const COUNT = 260;
+        const samples = [];
+        let j = 0;
+        for (let k = 0; k < COUNT; k++) {
+          const target = (k / COUNT) * totalLen;
+          while (j < dense.length - 1 && cum[j + 1] < target) j++;
+          const segLen = Math.max(1e-6, cum[j + 1] - cum[j]);
+          const f = (target - cum[j]) / segLen;
+          const a = dense[j];
+          const b = dense[(j + 1) % dense.length];
+          samples.push({
+            x: a[0] + (b[0] - a[0]) * f,
+            y: a[1] + (b[1] - a[1]) * f,
+            s: target,
+          });
+        }
+
+        // Tangents & normals
+        for (let k = 0; k < COUNT; k++) {
+          const prev = samples[(k - 1 + COUNT) % COUNT];
+          const next = samples[(k + 1) % COUNT];
+          const dx = next.x - prev.x;
+          const dy = next.y - prev.y;
+          const len = Math.hypot(dx, dy) || 1;
+          samples[k].tx = dx / len;
+          samples[k].ty = dy / len;
+          samples[k].nx = -samples[k].ty;
+          samples[k].ny = samples[k].tx;
+          samples[k].angle = Math.atan2(dy, dx);
+        }
+
+        // Bounds for minimap & arena walls
+        let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+        for (const sp of samples) {
+          if (sp.x < minX) minX = sp.x;
+          if (sp.x > maxX) maxX = sp.x;
+          if (sp.y < minY) minY = sp.y;
+          if (sp.y > maxY) maxY = sp.y;
+        }
+
+        // Place obstacles accurately on the asphalt
+        const halfW = trackDef.width * 0.5;
+        const placedObstacles = trackDef.obstacles.map((ob) => {
+          const idx = Math.floor(((ob.t % 1) + 1) % 1 * COUNT) % COUNT;
+          const sp = samples[idx];
+          const offset = ob.lane * halfW;
+          return {
+            ...ob,
+            x: sp.x + sp.nx * offset,
+            y: sp.y + sp.ny * offset,
+            angle: sp.angle,
+          };
+        });
+
+        // Decorative trees outside the track
+        const trees = [];
+        let seed = trackDef.id.length * 1337 + 42;
+        const rand = () => {
+          seed = (seed * 1664525 + 1013904223) >>> 0;
+          return seed / 4294967296;
+        };
+        for (let i = 0; i < 65; i++) {
+          const tx = minX - 180 + rand() * (maxX - minX + 360);
+          const ty = minY - 180 + rand() * (maxY - minY + 360);
+          let minD = Infinity;
+          for (let k = 0; k < COUNT; k += 2) {
+            const d = Math.hypot(tx - samples[k].x, ty - samples[k].y);
+            if (d < minD) minD = d;
+          }
+          if (minD > halfW + 58) {
+            trees.push({ x: tx, y: ty, r: 16 + rand() * 14, shade: rand() });
+          }
+        }
+
+        return {
+          def: trackDef,
+          samples,
+          count: COUNT,
+          totalLen,
+          halfW,
+          obstacles: placedObstacles,
+          trees,
+          bounds: { minX: minX - 220, maxX: maxX + 220, minY: minY - 220, maxY: maxY + 220 },
+        };
+      }
+
+      // ============================================================
+      // DOM Refs
+      // ============================================================
+      const canvas = document.getElementById("gameCanvas");
+      const ctx = canvas.getContext("2d");
+
+      const btnTilt = document.getElementById("btnTilt");
+      const btnEnableTiltStart = document.getElementById("btnEnableTiltStart");
+      const btnTracks = document.getElementById("btnTracks");
+      const btnRestart = document.getElementById("btnRestart");
+      const btnSound = document.getElementById("btnSound");
+      const btnPrevTrack = document.getElementById("btnPrevTrack");
+      const btnNextTrack = document.getElementById("btnNextTrack");
+      const trackLabel = document.getElementById("trackLabel");
+      const hudLap = document.getElementById("hudLap");
+      const hudTime = document.getElementById("hudTime");
+      const hudBest = document.getElementById("hudBest");
+      const alertPill = document.getElementById("alertPill");
+      const lapPill = document.getElementById("lapPill");
+      const tiltMeter = document.getElementById("tiltMeter");
+      const tiltDot = document.getElementById("tiltDot");
+      const countdownEl = document.getElementById("countdownEl");
+      const startOverlay = document.getElementById("startOverlay");
+      const startTitle = document.getElementById("startTitle");
+      const startDesc = document.getElementById("startDesc");
+      const btnGo = document.getElementById("btnGo");
+      const btnLeft = document.getElementById("btnLeft");
+      const btnRight = document.getElementById("btnRight");
+      const tracksModal = document.getElementById("tracksModal");
+      const btnCloseTracks = document.getElementById("btnCloseTracks");
+      const trackGrid = document.getElementById("trackGrid");
+      const finishModal = document.getElementById("finishModal");
+      const btnFinishRetry = document.getElementById("btnFinishRetry");
+      const btnFinishNext = document.getElementById("btnFinishNext");
+
+      // ============================================================
+      // Game State & Physics Constants
+      // ============================================================
+      const TOTAL_LAPS = 3;
+      const BASE_SPEED = 325;         // constant cruising speed on asphalt
+      const DEBRIS_SPEED = 158;       // slowed speed after hitting debris
+      const OFFTRACK_SPEED = 182;     // slowed speed on grass/dirt
+      const STEER_RATE = 2.65;        // rad/s at full steering input
+      const NORMAL_GRIP = 4.25;       // lateral grip on clean asphalt (tight turns still drift!)
+      const OIL_GRIP = 0.88;          // very low lateral grip after oil slick!
+      const OFFTRACK_GRIP = 2.3;      // loose grip on grass/dirt
+
+      let trackIndex = Math.max(0, Math.min(TRACKS.length - 1, save.lastTrack || 0));
+      let geom = buildTrackGeometry(TRACKS[trackIndex]);
+      let raceState = "ready"; // "ready" | "countdown" | "racing" | "finished"
+      let countdownTimer = 0;
+      let lastCountNum = 0;
+
+      const kart = {
+        x: 0,
+        y: 0,
+        vx: 0,
+        vy: 0,
+        angle: 0,
+        steerVisual: 0,
+        oilTimer: 0,
+        debrisTimer: 0,
+        offTrack: false,
+        slipAmount: 0,
+        nearestIdx: 0,
+        distFromCenter: 0,
+      };
+
+      // Timing & laps
+      let currentLap = 1;
+      let lapTime = 0;
+      let totalTime = 0;
+      let sessionBestLap = Infinity;
+      let checkpoints = [false, false, false]; // 25%, 50%, 75%
+      let prevProgress = 0;
+      let lapBannerTimer = 0;
+      let shakeTimer = 0;
+
+      // Skid marks & particles
+      let skids = [];     // { x1, y1, x2, y2, color, alpha }
+      let particles = []; // { x, y, vx, vy, r, color, life }
+
+      // Camera
+      const cam = { x: 0, y: 0, zoom: 1 };
+
+      // Inputs
+      const keys = { left: false, right: false };
+      const touchBtns = { left: false, right: false };
+      let tiltEnabled = false;
+      let tiltSteer = 0; // -1..1
+
+      function formatTime(sec) {
+        if (!Number.isFinite(sec) || sec <= 0) return "--:--.--";
+        const mins = Math.floor(sec / 60);
+        const rem = sec % 60;
+        const s = Math.floor(rem);
+        const cs = Math.floor((rem - s) * 100);
+        return `${mins}:${String(s).padStart(2, "0")}.${String(cs).padStart(2, "0")}`;
+      }
+
+      // ============================================================
+      // iPad / Phone Tilt Steering (DeviceOrientationEvent)
+      // ============================================================
+      function handleOrientation(ev) {
+        if (!tiltEnabled) return;
+        const gamma = ev.gamma; // left-right tilt in portrait (-90..90)
+        const beta = ev.beta;   // front-back tilt in portrait (-180..180)
+        if (gamma == null && beta == null) return;
+
+        const orient = (screen.orientation && typeof screen.orientation.angle === "number")
+          ? screen.orientation.angle
+          : (typeof window.orientation === "number" ? window.orientation : 0);
+
+        let raw = 0;
+        if (orient === 90) {
+          raw = beta || 0;
+        } else if (orient === -90 || orient === 270) {
+          raw = -(beta || 0);
+        } else if (orient === 180) {
+          raw = -(gamma || 0);
+        } else {
+          raw = gamma || 0;
+        }
+
+        // Smooth deadzone of ±3.5° and full lock at ±22°
+        const DEAD = 3.5;
+        const MAX_ANGLE = 22;
+        if (Math.abs(raw) < DEAD) {
+          tiltSteer = 0;
+        } else {
+          const sign = raw > 0 ? 1 : -1;
+          const norm = Math.min(1, (Math.abs(raw) - DEAD) / (MAX_ANGLE - DEAD));
+          tiltSteer = sign * norm;
+        }
+        // Update live tilt dot
+        tiltDot.style.left = `${50 + tiltSteer * 44}%`;
+      }
+
+      async function toggleTilt(forceOn = false) {
+        if (tiltEnabled && !forceOn) {
+          tiltEnabled = false;
+          tiltSteer = 0;
+          window.removeEventListener("deviceorientation", handleOrientation);
+          updateTiltUI();
+          return;
+        }
+
+        // Check for iOS/iPadOS Safari 13+ permission API
+        if (typeof DeviceOrientationEvent !== "undefined" && typeof DeviceOrientationEvent.requestPermission === "function") {
+          try {
+            const res = await DeviceOrientationEvent.requestPermission();
+            if (res !== "granted") {
+              showLapBanner("Tilt permission denied — use ◀ ▶ arrows!");
+              return;
+            }
+          } catch (err) {
+            showLapBanner("Tilt unavailable here — use ◀ ▶ arrows!");
+            return;
+          }
+        } else if (typeof DeviceOrientationEvent === "undefined") {
+          showLapBanner("No tilt sensor detected — use ◀ ▶ arrows!");
+          return;
+        }
+
+        tiltEnabled = true;
+        window.addEventListener("deviceorientation", handleOrientation, true);
+        updateTiltUI();
+        showLapBanner("📱 iPad Tilt Steering ON!");
+      }
+
+      function updateTiltUI() {
+        btnTilt.textContent = tiltEnabled ? "📱 Tilt: ON" : "📱 Tilt: OFF";
+        btnTilt.classList.toggle("active", tiltEnabled);
+        tiltMeter.classList.toggle("show", tiltEnabled);
+        btnEnableTiltStart.textContent = tiltEnabled ? "📱 Tilt Ready ✓" : "📱 Use iPad Tilt";
+      }
+
+      // ============================================================
+      // Setup Track / Run
+      // ============================================================
+      function loadTrack(idx, showStart = true) {
+        trackIndex = (idx + TRACKS.length) % TRACKS.length;
+        save.lastTrack = trackIndex;
+        persist();
+        geom = buildTrackGeometry(TRACKS[trackIndex]);
+
+        // Place kart on the start line facing forward
+        const sp = geom.samples[0];
+        kart.x = sp.x;
+        kart.y = sp.y;
+        kart.angle = sp.angle;
+        kart.vx = 0;
+        kart.vy = 0;
+        kart.steerVisual = 0;
+        kart.oilTimer = 0;
+        kart.debrisTimer = 0;
+        kart.offTrack = false;
+        kart.slipAmount = 0;
+        kart.nearestIdx = 0;
+        kart.distFromCenter = 0;
+
+        cam.x = kart.x;
+        cam.y = kart.y;
+
+        currentLap = 1;
+        lapTime = 0;
+        totalTime = 0;
+        sessionBestLap = Infinity;
+        checkpoints = [false, false, false];
+        prevProgress = 0;
+        skids = [];
+        particles = [];
+        shakeTimer = 0;
+
+        raceState = "ready";
+        countdownEl.classList.remove("show");
+        finishModal.classList.remove("show");
+
+        trackLabel.textContent = `${trackIndex + 1}. ${geom.def.name}`;
+        startTitle.textContent = `${trackIndex + 1}. ${geom.def.name}`;
+        startDesc.textContent = geom.def.desc;
+        btnPrevTrack.disabled = trackIndex === 0;
+        btnNextTrack.disabled = trackIndex === TRACKS.length - 1;
+
+        updateHUD();
+        startOverlay.classList.toggle("show", showStart);
+        if (!showStart) startCountdown();
+      }
+
+      function startCountdown() {
+        ensureAudio();
+        startOverlay.classList.remove("show");
+        finishModal.classList.remove("show");
+        raceState = "countdown";
+        countdownTimer = 2.4;
+        lastCountNum = 4;
+      }
+
+      function updateHUD() {
+        hudLap.textContent = `${Math.min(currentLap, TOTAL_LAPS)} / ${TOTAL_LAPS}`;
+        hudTime.textContent = formatTime(lapTime);
+        const best = save.bestLaps[geom.def.id];
+        hudBest.textContent = best ? formatTime(best) : "--:--.--";
+      }
+
+      function showLapBanner(text) {
+        lapPill.textContent = text;
+        lapPill.classList.add("show");
+        lapBannerTimer = 2.4;
+      }
+
+      // ============================================================
+      // Nearest Point on Track (fast local window + fallback)
+      // ============================================================
+      function updateTrackProjection() {
+        const samples = geom.samples;
+        const n = geom.count;
+        let bestIdx = kart.nearestIdx;
+        let bestD2 = Infinity;
+
+        // Check local window ±22 samples first
+        for (let off = -22; off <= 22; off++) {
+          const i = (kart.nearestIdx + off + n) % n;
+          const dx = kart.x - samples[i].x;
+          const dy = kart.y - samples[i].y;
+          const d2 = dx * dx + dy * dy;
+          if (d2 < bestD2) {
+            bestD2 = d2;
+            bestIdx = i;
+          }
+        }
+        // Full fallback if far away
+        if (bestD2 > 220 * 220) {
+          for (let i = 0; i < n; i++) {
+            const dx = kart.x - samples[i].x;
+            const dy = kart.y - samples[i].y;
+            const d2 = dx * dx + dy * dy;
+            if (d2 < bestD2) {
+              bestD2 = d2;
+              bestIdx = i;
+            }
+          }
+        }
+
+        kart.nearestIdx = bestIdx;
+        kart.distFromCenter = Math.sqrt(bestD2);
+        kart.offTrack = kart.distFromCenter > geom.halfW - 4;
+      }
+
+      // ============================================================
+      // Physics Update
+      // ============================================================
+      function getSteerInput() {
+        // Explicit arrow buttons or keyboard always take priority over tilt
+        let btnSteer = 0;
+        if (keys.left || touchBtns.left) btnSteer -= 1;
+        if (keys.right || touchBtns.right) btnSteer += 1;
+        if (btnSteer !== 0) return btnSteer;
+        return tiltEnabled ? tiltSteer : 0;
+      }
+
+      function update(dt) {
+        if (lapBannerTimer > 0) {
+          lapBannerTimer -= dt;
+          if (lapBannerTimer <= 0) lapPill.classList.remove("show");
+        }
+        if (shakeTimer > 0) shakeTimer = Math.max(0, shakeTimer - dt);
+
+        if (raceState === "countdown") {
+          countdownTimer -= dt;
+          const num = Math.ceil(countdownTimer / 0.8);
+          if (num !== lastCountNum && num >= 1) {
+            lastCountNum = num;
+            countdownEl.textContent = String(num);
+            countdownEl.classList.add("show");
+            sfxCountdown(false);
+          }
+          if (countdownTimer <= 0) {
+            raceState = "racing";
+            countdownEl.textContent = "GO!";
+            sfxCountdown(true);
+            setTimeout(() => countdownEl.classList.remove("show"), 450);
+          }
+          return;
+        }
+
+        if (raceState !== "racing") return;
+
+        lapTime += dt;
+        totalTime += dt;
+
+        // Timers
+        if (kart.oilTimer > 0) kart.oilTimer = Math.max(0, kart.oilTimer - dt);
+        if (kart.debrisTimer > 0) kart.debrisTimer = Math.max(0, kart.debrisTimer - dt);
+
+        // Steering input
+        const steer = getSteerInput();
+        kart.steerVisual += (steer - kart.steerVisual) * Math.min(1, dt * 14);
+
+        // Turning rate (slightly twitchier when tires are oily so oversteering slides you out!)
+        const oilTurnBoost = kart.oilTimer > 0 ? 1.18 : 1.0;
+        kart.angle += steer * STEER_RATE * oilTurnBoost * dt;
+
+        // Heading basis vectors
+        const fx = Math.cos(kart.angle);
+        const fy = Math.sin(kart.angle);
+        const rx = -fy;
+        const ry = fx;
+
+        // Current velocity in local kart frame
+        let vForward = kart.vx * fx + kart.vy * fy;
+        let vSide = kart.vx * rx + kart.vy * ry;
+
+        // Constant target speed (auto-accelerate!), slowed only by debris or off-track grass
+        let targetSpeed = BASE_SPEED;
+        if (kart.debrisTimer > 0) targetSpeed = DEBRIS_SPEED;
+        else if (kart.offTrack) targetSpeed = OFFTRACK_SPEED;
+
+        // Smooth acceleration toward constant speed
+        const accelRate = vForward < targetSpeed ? 4.4 : 5.2;
+        vForward += (targetSpeed - vForward) * Math.min(1, accelRate * dt);
+
+        // Lateral grip: normal asphalt grips well on gentle arcs,
+        // but hard tight turns build lateral slip and push the kart wide off the track!
+        // Oil slicks slash lateral grip dramatically!
+        let grip = NORMAL_GRIP;
+        if (kart.oilTimer > 0) grip = OIL_GRIP;
+        else if (kart.offTrack) grip = OFFTRACK_GRIP;
+
+        // Extra centrifugal push when steering sharply at speed
+        if (Math.abs(steer) > 0.65 && vForward > 220) {
+          const oversteerPush = (kart.oilTimer > 0 ? 290 : 125) * steer * Math.abs(steer);
+          vSide -= oversteerPush * dt;
+        }
+
+        // Decay lateral velocity by grip
+        vSide *= Math.exp(-grip * dt);
+        kart.slipAmount = Math.abs(vSide);
+
+        // Recombine world velocity
+        kart.vx = fx * vForward + rx * vSide;
+        kart.vy = fy * vForward + ry * vSide;
+
+        const prevX = kart.x;
+        const prevY = kart.y;
+        kart.x += kart.vx * dt;
+        kart.y += kart.vy * dt;
+
+        // Soft arena bounds so kart never leaves the world
+        const b = geom.bounds;
+        if (kart.x < b.minX) { kart.x = b.minX; kart.vx = Math.abs(kart.vx) * 0.4; }
+        if (kart.x > b.maxX) { kart.x = b.maxX; kart.vx = -Math.abs(kart.vx) * 0.4; }
+        if (kart.y < b.minY) { kart.y = b.minY; kart.vy = Math.abs(kart.vy) * 0.4; }
+        if (kart.y > b.maxY) { kart.y = b.maxY; kart.vy = -Math.abs(kart.vy) * 0.4; }
+
+        // Track projection & off-track check
+        updateTrackProjection();
+
+        // Obstacle collisions (oil slicks & debris)
+        for (const ob of geom.obstacles) {
+          const d = Math.hypot(kart.x - ob.x, kart.y - ob.y);
+          if (d < ob.radius + 14) {
+            if (ob.type === "oil") {
+              if (kart.oilTimer < 2.6) sfxOil();
+              kart.oilTimer = 3.2;
+              // Add an immediate little sideways kick if turning
+              if (Math.abs(steer) > 0.2) {
+                kart.vx += rx * (-steer * 85);
+                kart.vy += ry * (-steer * 85);
+              }
+            } else if (ob.type === "debris") {
+              if (kart.debrisTimer < 0.8) {
+                sfxDebris();
+                shakeTimer = 0.2;
+                for (let p = 0; p < 8; p++) {
+                  const ang = Math.random() * Math.PI * 2;
+                  const spd = 40 + Math.random() * 110;
+                  particles.push({
+                    x: kart.x, y: kart.y,
+                    vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd,
+                    r: 2.5 + Math.random() * 3,
+                    color: p % 2 === 0 ? "#fb923c" : "#a8a29e",
+                    life: 0.45,
+                  });
+                }
+              }
+              kart.debrisTimer = 1.15;
+            }
+          }
+        }
+
+        // Skid marks & drift smoke when sliding, oily, or off-track
+        const isDrifting = kart.slipAmount > 58 || (kart.oilTimer > 0 && kart.slipAmount > 25);
+        if (isDrifting || kart.offTrack) {
+          const rearX = -fx * 13;
+          const rearY = -fy * 13;
+          const wheelOff = 8;
+          const color = kart.oilTimer > 0
+            ? "rgba(88, 28, 135, 0.65)"
+            : kart.offTrack
+              ? "rgba(63, 46, 28, 0.45)"
+              : "rgba(15, 23, 42, 0.48)";
+          for (const side of [-1, 1]) {
+            skids.push({
+              x1: prevX + rearX + rx * wheelOff * side,
+              y1: prevY + rearY + ry * wheelOff * side,
+              x2: kart.x + rearX + rx * wheelOff * side,
+              y2: kart.y + rearY + ry * wheelOff * side,
+              color,
+              alpha: 1,
+            });
+          }
+          if (skids.length > 340) skids.splice(0, skids.length - 340);
+
+          if (Math.random() < 0.55) {
+            particles.push({
+              x: kart.x + rearX + (Math.random() - 0.5) * 12,
+              y: kart.y + rearY + (Math.random() - 0.5) * 12,
+              vx: -kart.vx * 0.15 + (Math.random() - 0.5) * 35,
+              vy: -kart.vy * 0.15 + (Math.random() - 0.5) * 35,
+              r: 4 + Math.random() * 4,
+              color: kart.oilTimer > 0 ? "#c084fc" : kart.offTrack ? "#86efac" : "#e2e8f0",
+              life: 0.42,
+            });
+          }
+        }
+
+        // Update particles
+        for (let i = particles.length - 1; i >= 0; i--) {
+          const p = particles[i];
+          p.x += p.vx * dt;
+          p.y += p.vy * dt;
+          p.life -= dt;
+          if (p.life <= 0) particles.splice(i, 1);
+        }
+
+        // Status alert pill
+        if (kart.oilTimer > 0) {
+          alertPill.textContent = "🛢️ SLICK TIRES! LOW GRIP";
+          alertPill.className = "alert-pill oil show";
+        } else if (kart.debrisTimer > 0) {
+          alertPill.textContent = "🪨 DEBRIS! SLOWED DOWN";
+          alertPill.className = "alert-pill debris show";
+        } else if (kart.offTrack) {
+          alertPill.textContent = "🌿 OFF TRACK! STEER BACK";
+          alertPill.className = "alert-pill offtrack show";
+        } else {
+          alertPill.className = "alert-pill";
+        }
+
+        // Checkpoints & Lap completion
+        const progress = kart.nearestIdx / geom.count;
+        if (progress > 0.20 && progress < 0.35) checkpoints[0] = true;
+        if (progress > 0.45 && progress < 0.60 && checkpoints[0]) checkpoints[1] = true;
+        if (progress > 0.70 && progress < 0.88 && checkpoints[1]) checkpoints[2] = true;
+
+        // Crossed start/finish line forward (from >0.82 to <0.18)
+        if (prevProgress > 0.82 && progress < 0.18 && checkpoints[0] && checkpoints[1] && checkpoints[2]) {
+          onLapComplete();
+        }
+        prevProgress = progress;
+
+        // Smooth camera follow (lead slightly ahead of kart nose)
+        const leadX = kart.x + fx * 52;
+        const leadY = kart.y + fy * 52;
+        cam.x += (leadX - cam.x) * Math.min(1, dt * 6.5);
+        cam.y += (leadY - cam.y) * Math.min(1, dt * 6.5);
+
+        updateHUD();
+      }
+
+      function onLapComplete() {
+        const completed = lapTime;
+        if (completed < sessionBestLap) sessionBestLap = completed;
+
+        const prevBest = save.bestLaps[geom.def.id];
+        const isNewBest = !prevBest || completed < prevBest;
+        if (isNewBest) {
+          save.bestLaps[geom.def.id] = completed;
+          persist();
+        }
+        sfxLap(isNewBest);
+
+        if (isNewBest) {
+          showLapBanner(`🏁 NEW BEST LAP! ${formatTime(completed)}`);
+        } else {
+          const diff = completed - prevBest;
+          showLapBanner(`Lap ${currentLap}: ${formatTime(completed)} (+${diff.toFixed(2)}s)`);
+        }
+
+        checkpoints = [false, false, false];
+        lapTime = 0;
+
+        if (currentLap >= TOTAL_LAPS) {
+          raceState = "finished";
+          showFinishModal();
+        } else {
+          currentLap++;
+        }
+        updateHUD();
+      }
+
+      function showFinishModal() {
+        const bestAll = save.bestLaps[geom.def.id] || sessionBestLap;
+        const gold = geom.def.goldLap;
+        let trophy = "🥉";
+        let msg = "Nice run! Cut smoother lines to beat Gold!";
+        if (sessionBestLap <= gold) {
+          trophy = "🏆";
+          msg = "GOLD MEDAL! Blazing fast lap time!";
+        } else if (sessionBestLap <= gold * 1.14) {
+          trophy = "🥈";
+          msg = "SILVER MEDAL! So close to Gold!";
+        }
+
+        document.getElementById("finishTrophy").textContent = trophy;
+        document.getElementById("finishTitle").textContent = `${geom.def.name} Complete!`;
+        document.getElementById("finishSub").textContent = msg;
+        document.getElementById("finSessionBest").textContent = formatTime(sessionBestLap);
+        document.getElementById("finAllBest").textContent = formatTime(bestAll);
+        document.getElementById("finTotal").textContent = formatTime(totalTime);
+        document.getElementById("finGold").textContent = formatTime(gold);
+        btnFinishNext.style.display = trackIndex < TRACKS.length - 1 ? "block" : "none";
+        finishModal.classList.add("show");
+      }
+
+      // ============================================================
+      // Rendering
+      // ============================================================
+      let viewW = 600, viewH = 400;
+      function resize() {
+        const rect = canvas.parentElement.getBoundingClientRect();
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        viewW = Math.max(200, rect.width);
+        viewH = Math.max(200, rect.height);
+        canvas.width = Math.round(viewW * dpr);
+        canvas.height = Math.round(viewH * dpr);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        // Responsive zoom so iPad & phone both see plenty of upcoming corners
+        cam.zoom = Math.max(0.72, Math.min(1.08, Math.min(viewW, viewH) / 520));
+      }
+      window.addEventListener("resize", resize);
+
+      function traceCenterline(ctx2d) {
+        const s = geom.samples;
+        ctx2d.beginPath();
+        ctx2d.moveTo(s[0].x, s[0].y);
+        for (let i = 1; i < s.length; i++) ctx2d.lineTo(s[i].x, s[i].y);
+        ctx2d.closePath();
+      }
+
+      function drawWorld(now) {
+        const d = geom.def;
+
+        // Background grass with subtle mowed stripes
+        ctx.fillStyle = d.grass;
+        ctx.fillRect(0, 0, viewW, viewH);
+
+        ctx.save();
+        const shakeX = shakeTimer > 0 ? (Math.random() - 0.5) * 8 : 0;
+        const shakeY = shakeTimer > 0 ? (Math.random() - 0.5) * 8 : 0;
+        ctx.translate(viewW / 2 + shakeX, viewH / 2 + shakeY);
+        ctx.scale(cam.zoom, cam.zoom);
+        ctx.translate(-cam.x, -cam.y);
+
+        // World grass stripes
+        ctx.fillStyle = d.grassAlt;
+        const stripeStep = 140;
+        const startX = Math.floor((cam.x - viewW) / stripeStep) * stripeStep;
+        for (let gx = startX; gx < cam.x + viewW; gx += stripeStep) {
+          ctx.fillRect(gx, geom.bounds.minY - 200, stripeStep * 0.5, geom.bounds.maxY - geom.bounds.minY + 400);
+        }
+
+        // Decorative trees
+        for (const tr of geom.trees) {
+          ctx.fillStyle = "rgba(0,0,0,0.22)";
+          ctx.beginPath();
+          ctx.arc(tr.x + 5, tr.y + 6, tr.r, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.fillStyle = tr.shade > 0.5 ? "#15803d" : "#166534";
+          ctx.beginPath();
+          ctx.arc(tr.x, tr.y, tr.r, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.fillStyle = "#22c55e";
+          ctx.beginPath();
+          ctx.arc(tr.x - tr.r * 0.25, tr.y - tr.r * 0.25, tr.r * 0.52, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // Track outer shoulder / curb
+        ctx.lineJoin = "round";
+        ctx.lineCap = "butt";
+
+        traceCenterline(ctx);
+        ctx.strokeStyle = d.curbA;
+        ctx.lineWidth = d.width + 20;
+        ctx.stroke();
+
+        traceCenterline(ctx);
+        ctx.strokeStyle = d.curbB;
+        ctx.lineWidth = d.width + 20;
+        ctx.setLineDash([24, 24]);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.lineCap = "round";
+
+        // Main asphalt surface
+        traceCenterline(ctx);
+        ctx.strokeStyle = d.asphalt;
+        ctx.lineWidth = d.width;
+        ctx.stroke();
+
+        // Subtle racing center dashed line
+        traceCenterline(ctx);
+        ctx.strokeStyle = "rgba(255, 255, 255, 0.16)";
+        ctx.lineWidth = 3;
+        ctx.setLineDash([18, 24]);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        // Checkered Start / Finish Line at sample 0
+        const s0 = geom.samples[0];
+        ctx.save();
+        ctx.translate(s0.x, s0.y);
+        ctx.rotate(s0.angle);
+        const sq = 10;
+        const rows = Math.floor(d.width / sq);
+        for (let r = 0; r < rows; r++) {
+          for (let c = 0; c < 2; c++) {
+            ctx.fillStyle = (r + c) % 2 === 0 ? "#ffffff" : "#0f172a";
+            ctx.fillRect(-sq + c * sq, -d.width / 2 + r * sq, sq, sq);
+          }
+        }
+        ctx.restore();
+
+        // Skid marks
+        ctx.lineWidth = 4;
+        for (const sk of skids) {
+          ctx.strokeStyle = sk.color;
+          ctx.beginPath();
+          ctx.moveTo(sk.x1, sk.y1);
+          ctx.lineTo(sk.x2, sk.y2);
+          ctx.stroke();
+        }
+
+        // Obstacles (Oil Slicks & Debris)
+        for (const ob of geom.obstacles) {
+          ctx.save();
+          ctx.translate(ob.x, ob.y);
+          ctx.rotate(ob.angle);
+          if (ob.type === "oil") {
+            // Glossy dark iridescent oil puddle
+            ctx.fillStyle = "rgba(15, 10, 28, 0.88)";
+            ctx.beginPath();
+            ctx.ellipse(0, 0, ob.radius * 1.15, ob.radius * 0.82, 0.2, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.beginPath();
+            ctx.ellipse(ob.radius * 0.55, -ob.radius * 0.25, ob.radius * 0.55, ob.radius * 0.42, -0.3, 0, Math.PI * 2);
+            ctx.fill();
+            // Rainbow oil sheen
+            const sheen = ctx.createLinearGradient(-ob.radius, -ob.radius, ob.radius, ob.radius);
+            sheen.addColorStop(0, "rgba(168, 85, 247, 0.55)");
+            sheen.addColorStop(0.5, "rgba(56, 189, 248, 0.45)");
+            sheen.addColorStop(1, "rgba(236, 72, 153, 0.45)");
+            ctx.fillStyle = sheen;
+            ctx.beginPath();
+            ctx.ellipse(-4, -3, ob.radius * 0.72, ob.radius * 0.45, 0.15, 0, Math.PI * 2);
+            ctx.fill();
+          } else {
+            // Gravel / cones debris patch
+            ctx.fillStyle = "rgba(120, 82, 48, 0.65)";
+            ctx.beginPath();
+            ctx.ellipse(0, 0, ob.radius * 1.1, ob.radius * 0.85, 0, 0, Math.PI * 2);
+            ctx.fill();
+            // Scattered pebbles
+            ctx.fillStyle = "#d6d3d1";
+            const rockPts = [[-10, -6], [8, -8], [-4, 8], [11, 5], [0, -1], [-12, 3]];
+            for (const [rx, ry] of rockPts) {
+              ctx.beginPath();
+              ctx.arc(rx, ry, 3.5, 0, Math.PI * 2);
+              ctx.fill();
+            }
+            // Bright orange warning cone in the debris
+            ctx.fillStyle = "#f97316";
+            ctx.beginPath();
+            ctx.arc(2, -2, 6.5, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = "#ffffff";
+            ctx.beginPath();
+            ctx.arc(2, -2, 2.5, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          ctx.restore();
+        }
+
+        // Particles
+        for (const p of particles) {
+          ctx.globalAlpha = Math.max(0, p.life * 2);
+          ctx.fillStyle = p.color;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.globalAlpha = 1;
+
+        // Draw Go-Kart!
+        drawKart(now);
+
+        ctx.restore();
+
+        // Corner Minimap
+        drawMinimap();
+      }
+
+      function drawKart(now) {
+        ctx.save();
+        ctx.translate(kart.x, kart.y);
+        ctx.rotate(kart.angle);
+
+        // Oil aura ring if tires are coated in oil
+        if (kart.oilTimer > 0) {
+          ctx.strokeStyle = `rgba(192, 132, 252, ${0.5 + 0.3 * Math.sin(now / 70)})`;
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.ellipse(0, 0, 26, 18, 0, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+
+        // Soft shadow
+        ctx.fillStyle = "rgba(0, 0, 0, 0.35)";
+        ctx.beginPath();
+        ctx.roundRect(-18, -11, 38, 25, 8);
+        ctx.fill();
+
+        // Rear tires
+        ctx.fillStyle = "#0f172a";
+        ctx.fillRect(-16, -15, 11, 6);
+        ctx.fillRect(-16, 9, 11, 6);
+
+        // Front steerable tires
+        for (const wy of [-14, 14]) {
+          ctx.save();
+          ctx.translate(11, wy);
+          ctx.rotate(kart.steerVisual * 0.42);
+          ctx.fillStyle = "#0f172a";
+          ctx.fillRect(-5, -3, 10, 6);
+          ctx.restore();
+        }
+
+        // Kart chassis (bright racing red)
+        ctx.fillStyle = "#f43f5e";
+        ctx.beginPath();
+        ctx.roundRect(-17, -11, 36, 22, 7);
+        ctx.fill();
+
+        // White racing stripe
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(-14, -3, 31, 6);
+
+        // Front nose bumper
+        ctx.fillStyle = "#fbbf24";
+        ctx.beginPath();
+        ctx.roundRect(14, -8, 7, 16, 3);
+        ctx.fill();
+
+        // Driver helmet + visor
+        ctx.fillStyle = "#38bdf8";
+        ctx.beginPath();
+        ctx.arc(-2, 0, 7.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = "#0f172a";
+        ctx.beginPath();
+        ctx.arc(1.5, 0, 4.5, -Math.PI * 0.42, Math.PI * 0.42);
+        ctx.fill();
+
+        ctx.restore();
+      }
+
+      function drawMinimap() {
+        const mw = 114, mh = 82;
+        const pad = 10;
+        const mx = viewW - mw - pad;
+        const my = pad;
+
+        ctx.save();
+        ctx.fillStyle = "rgba(15, 23, 42, 0.72)";
+        ctx.strokeStyle = "rgba(148, 163, 184, 0.35)";
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.roundRect(mx, my, mw, mh, 10);
+        ctx.fill();
+        ctx.stroke();
+
+        const b = geom.bounds;
+        const bw = b.maxX - b.minX;
+        const bh = b.maxY - b.minY;
+        const scale = Math.min((mw - 16) / bw, (mh - 16) / bh);
+        const ox = mx + (mw - bw * scale) / 2 - b.minX * scale;
+        const oy = my + (mh - bh * scale) / 2 - b.minY * scale;
+
+        // Track line
+        ctx.beginPath();
+        geom.samples.forEach((sp, i) => {
+          const px = sp.x * scale + ox;
+          const py = sp.y * scale + oy;
+          if (i === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        });
+        ctx.closePath();
+        ctx.strokeStyle = "rgba(226, 232, 240, 0.65)";
+        ctx.lineWidth = 4;
+        ctx.stroke();
+
+        // Start dot
+        const s0 = geom.samples[0];
+        ctx.fillStyle = "#facc15";
+        ctx.beginPath();
+        ctx.arc(s0.x * scale + ox, s0.y * scale + oy, 3, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Kart dot
+        ctx.fillStyle = "#f43f5e";
+        ctx.strokeStyle = "#fff";
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.arc(kart.x * scale + ox, kart.y * scale + oy, 4, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.restore();
+      }
+
+      // ============================================================
+      // Track Picker UI
+      // ============================================================
+      function renderTrackGrid() {
+        trackGrid.innerHTML = "";
+        TRACKS.forEach((t, i) => {
+          const best = save.bestLaps[t.id];
+          const medal = best
+            ? (best <= t.goldLap ? "🏆 " : best <= t.goldLap * 1.14 ? "🥈 " : "🥉 ")
+            : "";
+          const el = document.createElement("button");
+          el.className = "track-tile" + (i === trackIndex ? " current" : "");
+          el.innerHTML = `
+            <span class="t-num">Track ${i + 1}</span>
+            <span class="t-name">${t.name}</span>
+            <span class="t-best">${best ? medal + formatTime(best) : "Gold: " + formatTime(t.goldLap)}</span>
+          `;
+          el.addEventListener("click", () => {
+            tracksModal.classList.remove("show");
+            loadTrack(i, true);
+          });
+          trackGrid.appendChild(el);
+        });
+      }
+
+      // ============================================================
+      // Event Listeners (Arrows, Keyboard, Tilt, Modals)
+      // ============================================================
+      function bindSteerButton(btn, dir) {
+        const set = (on) => {
+          touchBtns[dir] = on;
+          btn.classList.toggle("pressed", on);
+          if (on && raceState === "ready") startCountdown();
+        };
+        btn.addEventListener("pointerdown", (e) => {
+          e.preventDefault();
+          btn.setPointerCapture(e.pointerId);
+          set(true);
+        });
+        btn.addEventListener("pointerup", () => set(false));
+        btn.addEventListener("pointercancel", () => set(false));
+      }
+      bindSteerButton(btnLeft, "left");
+      bindSteerButton(btnRight, "right");
+
+      window.addEventListener("keydown", (e) => {
+        if (e.code === "ArrowLeft" || e.code === "KeyA") {
+          e.preventDefault();
+          keys.left = true;
+          btnLeft.classList.add("pressed");
+          if (raceState === "ready") startCountdown();
+        } else if (e.code === "ArrowRight" || e.code === "KeyD") {
+          e.preventDefault();
+          keys.right = true;
+          btnRight.classList.add("pressed");
+          if (raceState === "ready") startCountdown();
+        } else if (e.code === "KeyR") {
+          loadTrack(trackIndex, false);
+        }
+      });
+
+      window.addEventListener("keyup", (e) => {
+        if (e.code === "ArrowLeft" || e.code === "KeyA") {
+          keys.left = false;
+          btnLeft.classList.remove("pressed");
+        } else if (e.code === "ArrowRight" || e.code === "KeyD") {
+          keys.right = false;
+          btnRight.classList.remove("pressed");
+        }
+      });
+
+      btnTilt.addEventListener("click", () => toggleTilt(false));
+      btnEnableTiltStart.addEventListener("click", () => toggleTilt(true));
+      btnGo.addEventListener("click", () => startCountdown());
+      btnRestart.addEventListener("click", () => loadTrack(trackIndex, false));
+      btnPrevTrack.addEventListener("click", () => { if (trackIndex > 0) loadTrack(trackIndex - 1, true); });
+      btnNextTrack.addEventListener("click", () => { if (trackIndex < TRACKS.length - 1) loadTrack(trackIndex + 1, true); });
+
+      const openTracks = () => { renderTrackGrid(); tracksModal.classList.add("show"); };
+      btnTracks.addEventListener("click", openTracks);
+      trackLabel.addEventListener("click", openTracks);
+      btnCloseTracks.addEventListener("click", () => tracksModal.classList.remove("show"));
+      tracksModal.addEventListener("click", (e) => { if (e.target === tracksModal) tracksModal.classList.remove("show"); });
+
+      btnFinishRetry.addEventListener("click", () => loadTrack(trackIndex, false));
+      btnFinishNext.addEventListener("click", () => loadTrack(trackIndex + 1, true));
+
+      function updateSoundBtn() {
+        btnSound.textContent = save.sound ? "🔊" : "🔇";
+        btnSound.classList.toggle("active", save.sound);
+      }
+      btnSound.addEventListener("click", () => {
+        save.sound = !save.sound;
+        persist();
+        updateSoundBtn();
+      });
+      updateSoundBtn();
+
+      // ============================================================
+      // Main Loop
+      // ============================================================
+      let lastTs = performance.now();
+      function loop(now) {
+        const dt = Math.min(0.05, (now - lastTs) / 1000);
+        lastTs = now;
+        update(dt);
+        drawWorld(now);
+        requestAnimationFrame(loop);
+      }
+
+      resize();
+      loadTrack(trackIndex, true);
+      requestAnimationFrame(loop);
+    })();
+  </script>
+</body>
+</html>
