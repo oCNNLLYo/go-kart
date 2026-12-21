@@ -569,7 +569,7 @@
           <div class="legend-row">
             <span class="legend-chip">🛢️ Oil = Slippery Grip</span>
             <span class="legend-chip">🪨 Debris = Slows Kart</span>
-            <span class="legend-chip">◀ ▶ or 📱 Tilt</span>
+            <span class="legend-chip">👆 Touch Track, ◀ ▶, or 📱 Tilt</span>
           </div>
           <div class="btn-row">
             <button id="btnEnableTiltStart" class="btn sky">📱 Use iPad Tilt</button>
@@ -1122,8 +1122,16 @@
       // Inputs
       const keys = { left: false, right: false };
       const touchBtns = { left: false, right: false };
+      const touchTarget = { active: false, pointerId: null, sx: 0, sy: 0 };
       let tiltEnabled = false;
       let tiltSteer = 0; // -1..1
+
+      function getTouchTargetWorld() {
+        return {
+          wx: cam.x + (touchTarget.sx - viewW / 2) / cam.zoom,
+          wy: cam.y + (touchTarget.sy - viewH / 2) / cam.zoom,
+        };
+      }
 
       function formatTime(sec) {
         if (!Number.isFinite(sec) || sec <= 0) return "--:--.--";
@@ -1327,11 +1335,32 @@
       // Physics Update
       // ============================================================
       function getSteerInput() {
-        // Explicit arrow buttons or keyboard always take priority over tilt
+        // Explicit arrow buttons or keyboard always take priority
         let btnSteer = 0;
         if (keys.left || touchBtns.left) btnSteer -= 1;
         if (keys.right || touchBtns.right) btnSteer += 1;
         if (btnSteer !== 0) return btnSteer;
+
+        // Touch-to-steer on the track canvas: steer smoothly toward finger!
+        if (touchTarget.active) {
+          const { wx, wy } = getTouchTargetWorld();
+          const dx = wx - kart.x;
+          const dy = wy - kart.y;
+          if (dx * dx + dy * dy > 14 * 14) {
+            const targetAngle = Math.atan2(dy, dx);
+            const diff = Math.atan2(
+              Math.sin(targetAngle - kart.angle),
+              Math.cos(targetAngle - kart.angle)
+            );
+            const DEAD = 0.04;
+            const FULL = 0.62;
+            if (Math.abs(diff) <= DEAD) return 0;
+            const sign = diff > 0 ? 1 : -1;
+            return sign * Math.min(1, (Math.abs(diff) - DEAD) / (FULL - DEAD));
+          }
+          return 0;
+        }
+
         return tiltEnabled ? tiltSteer : 0;
       }
 
@@ -1781,6 +1810,33 @@
         }
         ctx.globalAlpha = 1;
 
+        // Touch-to-steer target guide line & pulsing reticle
+        if (touchTarget.active && raceState === "racing") {
+          const { wx, wy } = getTouchTargetWorld();
+          ctx.save();
+          ctx.strokeStyle = "rgba(56, 189, 248, 0.55)";
+          ctx.lineWidth = 3;
+          ctx.setLineDash([8, 8]);
+          ctx.beginPath();
+          ctx.moveTo(kart.x, kart.y);
+          ctx.lineTo(wx, wy);
+          ctx.stroke();
+          ctx.setLineDash([]);
+
+          const pulse = 16 + Math.sin(now / 110) * 3;
+          ctx.strokeStyle = "#38bdf8";
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.arc(wx, wy, pulse, 0, Math.PI * 2);
+          ctx.stroke();
+
+          ctx.fillStyle = "rgba(56, 189, 248, 0.3)";
+          ctx.beginPath();
+          ctx.arc(wx, wy, 7, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+
         // Draw Go-Kart!
         drawKart(now);
 
@@ -1952,6 +2008,34 @@
       }
       bindSteerButton(btnLeft, "left");
       bindSteerButton(btnRight, "right");
+
+      // Touch-to-steer directly on the track canvas
+      function updateCanvasPointer(e) {
+        const rect = canvas.getBoundingClientRect();
+        touchTarget.sx = e.clientX - rect.left;
+        touchTarget.sy = e.clientY - rect.top;
+      }
+      canvas.addEventListener("pointerdown", (e) => {
+        e.preventDefault();
+        canvas.setPointerCapture(e.pointerId);
+        touchTarget.active = true;
+        touchTarget.pointerId = e.pointerId;
+        updateCanvasPointer(e);
+        if (raceState === "ready") startCountdown();
+      });
+      canvas.addEventListener("pointermove", (e) => {
+        if (!touchTarget.active || e.pointerId !== touchTarget.pointerId) return;
+        e.preventDefault();
+        updateCanvasPointer(e);
+      });
+      const releaseCanvasPointer = (e) => {
+        if (e.pointerId === touchTarget.pointerId) {
+          touchTarget.active = false;
+          touchTarget.pointerId = null;
+        }
+      };
+      canvas.addEventListener("pointerup", releaseCanvasPointer);
+      canvas.addEventListener("pointercancel", releaseCanvasPointer);
 
       window.addEventListener("keydown", (e) => {
         if (e.code === "ArrowLeft" || e.code === "KeyA") {
