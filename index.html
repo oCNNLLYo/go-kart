@@ -531,6 +531,10 @@
       </div>
       <div class="hud-stats">
         <div class="stat">
+          <span class="stat-k">Speed</span>
+          <span id="hudSpeed" class="stat-v">0 MPH</span>
+        </div>
+        <div class="stat">
           <span class="stat-k">Lap</span>
           <span id="hudLap" class="stat-v">1 / 3</span>
         </div>
@@ -564,7 +568,7 @@
         <div class="start-card">
           <h2 id="startTitle">1. Sunny Oval</h2>
           <p id="startDesc">
-            Your kart drives at constant speed — steer smoothly to set the fastest lap! Turning too tight slides you off the track.
+            Touch ahead of the kart to steer — touch <strong>closer</strong> to slow down for tight turns, or <strong>farther</strong> to go faster! (Or use Arrow Keys ↑↓←→ / Tilt.)
           </p>
           <div class="legend-row">
             <span class="legend-chip">🛢️ Oil = Slippery Grip</span>
@@ -1048,6 +1052,7 @@
       const btnPrevTrack = document.getElementById("btnPrevTrack");
       const btnNextTrack = document.getElementById("btnNextTrack");
       const trackLabel = document.getElementById("trackLabel");
+      const hudSpeed = document.getElementById("hudSpeed");
       const hudLap = document.getElementById("hudLap");
       const hudTime = document.getElementById("hudTime");
       const hudBest = document.getElementById("hudBest");
@@ -1073,9 +1078,11 @@
       // Game State & Physics Constants
       // ============================================================
       const TOTAL_LAPS = 3;
-      const BASE_SPEED = 325;         // constant cruising speed on asphalt
-      const DEBRIS_SPEED = 158;       // slowed speed after hitting debris
-      const OFFTRACK_SPEED = 182;     // slowed speed on grass/dirt
+      const MIN_SPEED = 140;          // slow speed for tight hairpins / oil recovery
+      const BASE_SPEED = 310;         // default cruising speed on asphalt
+      const MAX_SPEED = 425;          // full-throttle speed on straights
+      const DEBRIS_SPEED = 152;       // slowed speed after hitting debris
+      const OFFTRACK_SPEED = 178;     // slowed speed on grass/dirt
       const STEER_RATE = 2.65;        // rad/s at full steering input
       const NORMAL_GRIP = 4.25;       // lateral grip on clean asphalt (tight turns still drift!)
       const OIL_GRIP = 0.88;          // very low lateral grip after oil slick!
@@ -1120,9 +1127,9 @@
       const cam = { x: 0, y: 0, zoom: 1 };
 
       // Inputs
-      const keys = { left: false, right: false };
+      const keys = { left: false, right: false, up: false, down: false };
       const touchBtns = { left: false, right: false };
-      const touchTarget = { active: false, pointerId: null, sx: 0, sy: 0 };
+      const touchTarget = { active: false, pointerId: null, sx: 0, sy: 0, speedFrac: 0.55 };
       let tiltEnabled = false;
       let tiltSteer = 0; // -1..1
 
@@ -1281,6 +1288,8 @@
       }
 
       function updateHUD() {
+        const mph = Math.round(Math.hypot(kart.vx, kart.vy) * 0.145);
+        hudSpeed.textContent = `${mph} MPH`;
         hudLap.textContent = `${Math.min(currentLap, TOTAL_LAPS)} / ${TOTAL_LAPS}`;
         hudTime.textContent = formatTime(lapTime);
         const best = save.bestLaps[geom.def.id];
@@ -1416,25 +1425,42 @@
         let vForward = kart.vx * fx + kart.vy * fy;
         let vSide = kart.vx * rx + kart.vy * ry;
 
-        // Constant target speed (auto-accelerate!), slowed only by debris or off-track grass
+        // Variable target speed:
+        // - Touch-to-steer distance (closer = MIN_SPEED, farther = MAX_SPEED)
+        // - Up / Down arrow keys (or W / S)
+        // - Otherwise cruises at BASE_SPEED
         let targetSpeed = BASE_SPEED;
-        if (kart.debrisTimer > 0) targetSpeed = DEBRIS_SPEED;
-        else if (kart.offTrack) targetSpeed = OFFTRACK_SPEED;
+        if (keys.up && !keys.down) {
+          targetSpeed = MAX_SPEED;
+        } else if (keys.down && !keys.up) {
+          targetSpeed = MIN_SPEED;
+        } else if (touchTarget.active) {
+          const { wx, wy } = getTouchTargetWorld();
+          const dist = Math.hypot(wx - kart.x, wy - kart.y);
+          const frac = Math.max(0, Math.min(1, (dist - 50) / (230 - 50)));
+          touchTarget.speedFrac = frac;
+          targetSpeed = MIN_SPEED + frac * (MAX_SPEED - MIN_SPEED);
+        }
 
-        // Smooth acceleration toward constant speed
-        const accelRate = vForward < targetSpeed ? 4.4 : 5.2;
+        // Debris & off-track grass cap speed regardless of throttle
+        if (kart.debrisTimer > 0) targetSpeed = Math.min(targetSpeed, DEBRIS_SPEED);
+        else if (kart.offTrack) targetSpeed = Math.min(targetSpeed, OFFTRACK_SPEED);
+
+        // Smooth acceleration / braking toward target speed
+        const accelRate = vForward < targetSpeed ? 3.8 : 5.4;
         vForward += (targetSpeed - vForward) * Math.min(1, accelRate * dt);
 
         // Lateral grip: normal asphalt grips well on gentle arcs,
-        // but hard tight turns build lateral slip and push the kart wide off the track!
+        // but hard tight turns at high speed build lateral slip and push the kart wide off the track!
         // Oil slicks slash lateral grip dramatically!
         let grip = NORMAL_GRIP;
         if (kart.oilTimer > 0) grip = OIL_GRIP;
         else if (kart.offTrack) grip = OFFTRACK_GRIP;
 
-        // Extra centrifugal push when steering sharply at speed
-        if (Math.abs(steer) > 0.65 && vForward > 220) {
-          const oversteerPush = (kart.oilTimer > 0 ? 290 : 125) * steer * Math.abs(steer);
+        // Centrifugal push scales with speed^2 — slowing down lets you hug tight hairpins!
+        if (Math.abs(steer) > 0.55 && vForward > 190) {
+          const speedRatio = vForward / BASE_SPEED;
+          const oversteerPush = (kart.oilTimer > 0 ? 290 : 128) * steer * Math.abs(steer) * speedRatio * speedRatio;
           vSide -= oversteerPush * dt;
         }
 
@@ -1810,11 +1836,14 @@
         }
         ctx.globalAlpha = 1;
 
-        // Touch-to-steer target guide line & pulsing reticle
+        // Touch-to-steer target guide line & pulsing reticle (color shows speed!)
         if (touchTarget.active && raceState === "racing") {
           const { wx, wy } = getTouchTargetWorld();
+          const sf = touchTarget.speedFrac;
+          const guideColor = sf < 0.35 ? "#4ade80" : sf > 0.72 ? "#fb923c" : "#38bdf8";
           ctx.save();
-          ctx.strokeStyle = "rgba(56, 189, 248, 0.55)";
+          ctx.strokeStyle = guideColor;
+          ctx.globalAlpha = 0.62;
           ctx.lineWidth = 3;
           ctx.setLineDash([8, 8]);
           ctx.beginPath();
@@ -1823,14 +1852,16 @@
           ctx.stroke();
           ctx.setLineDash([]);
 
+          ctx.globalAlpha = 0.95;
           const pulse = 16 + Math.sin(now / 110) * 3;
-          ctx.strokeStyle = "#38bdf8";
+          ctx.strokeStyle = guideColor;
           ctx.lineWidth = 3;
           ctx.beginPath();
           ctx.arc(wx, wy, pulse, 0, Math.PI * 2);
           ctx.stroke();
 
-          ctx.fillStyle = "rgba(56, 189, 248, 0.3)";
+          ctx.globalAlpha = 0.32;
+          ctx.fillStyle = guideColor;
           ctx.beginPath();
           ctx.arc(wx, wy, 7, 0, Math.PI * 2);
           ctx.fill();
@@ -2048,6 +2079,13 @@
           keys.right = true;
           btnRight.classList.add("pressed");
           if (raceState === "ready") startCountdown();
+        } else if (e.code === "ArrowUp" || e.code === "KeyW") {
+          e.preventDefault();
+          keys.up = true;
+          if (raceState === "ready") startCountdown();
+        } else if (e.code === "ArrowDown" || e.code === "KeyS") {
+          e.preventDefault();
+          keys.down = true;
         } else if (e.code === "KeyR") {
           loadTrack(trackIndex, false);
         }
@@ -2060,6 +2098,10 @@
         } else if (e.code === "ArrowRight" || e.code === "KeyD") {
           keys.right = false;
           btnRight.classList.remove("pressed");
+        } else if (e.code === "ArrowUp" || e.code === "KeyW") {
+          keys.up = false;
+        } else if (e.code === "ArrowDown" || e.code === "KeyS") {
+          keys.down = false;
         }
       });
 
